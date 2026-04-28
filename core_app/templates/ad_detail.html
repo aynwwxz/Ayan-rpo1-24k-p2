@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}{{ ad.title }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
+            {% if ad.image %}
+                <img src="{{ ad.image.url }}" class="w-100" style="max-height: 500px; object-fit: cover;">
+            {% endif %}
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex justify-content-between mb-3 text-muted small">
+                    <span>{{ ad.category.name }} • {{ ad.city.name }}</span>
+                    <span>{{ ad.created_at|date:"d E Y, H:i" }}</span>
+                </div>
+                <h1 class="fw-bold mb-4">{{ ad.title }}</h1>
+                <h5 class="fw-bold mb-3">Описание</h5>
+                <p class="fs-5 text-secondary" style="white-space: pre-line;">{{ ad.description }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                {% load humanize %}
+                <h2 class="text-danger fw-bold mb-4 text-center">{% if ad.price == 0 %}Бесплатно{% else %}{{ ad.price|intcomma }} ₸{% endif %}</h2>
+
+                <div class="d-flex align-items-center mb-4 p-3 bg-light rounded-3">
+                    <div class="bg-secondary rounded-circle text-white d-flex justify-content-center align-items-center fs-4 fw-bold me-3" style="width: 50px; height: 50px;">
+                        {{ ad.author.first_name|first|default:"U" }}
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold">{{ ad.author.first_name }} {{ ad.author.last_name }}</h6>
+                        <small class="text-muted">На сайте с {{ ad.author.date_joined|date:"Y" }} года</small>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary btn-lg rounded-pill" onclick="this.innerHTML = this.innerHTML === 'Показать телефон' ? '{{ ad.author.username }}' : 'Показать телефон'">
+                        Показать телефон
+                    </button>
+                    <a href="{% url 'toggle_favorite' ad.uuid %}" class="btn {% if is_favorite %}btn-danger{% else %}btn-outline-danger{% endif %} btn-lg rounded-pill">
+                        {% if is_favorite %}♥ Убрать из избранного{% else %}♡ Добавить в избранное{% endif %}
+                    </a>
+                </div>
+
+                {% if request.user == ad.author %}
+                    <hr class="my-4">
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'ad_update' ad.uuid %}" class="btn btn-light w-50">✎ Редактировать</a>
+                        <a href="{% url 'ad_delete' ad.uuid %}" class="btn btn-light text-danger w-50">🗑 Удалить</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Отзывы -->
+<div class="mt-5">
+    <h4 class="fw-bold mb-4">Отзывы ({{ ad.reviews.count }})</h4>
+
+    {% if user.is_authenticated and user != ad.author %}
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3">Оставить отзыв</h5>
+                <form method="post" action="{% url 'add_review' ad.uuid %}">
+                    {% csrf_token %}
+                    
+                    <!-- Звёздный рейтинг -->
+                    <div class="mb-3">
+                        <label class="fw-semibold mb-2 d-block">Оценка</label>
+                        <div class="d-flex gap-2">
+                            {% for i in "12345" %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="rating" 
+                                           id="star{{ forloop.counter }}" value="{{ forloop.counter }}"
+                                           {% if forloop.counter == 5 %}checked{% endif %}>
+                                    <label class="form-check-label fs-5" for="star{{ forloop.counter }}">
+                                        {{ forloop.counter }} ⭐
+                                    </label>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Текст отзыва -->
+                    <div class="mb-3">
+                        <label class="fw-semibold mb-2 d-block">Отзыв</label>
+                        <textarea name="text" rows="3" 
+                                  class="form-control border-0 bg-light rounded-3" 
+                                  placeholder="Напишите отзыв..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-danger rounded-pill px-4">Отправить</button>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Список отзывов -->
+    {% for review in ad.reviews.all %}
+        <div class="card border-0 shadow-sm rounded-4 mb-3">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-danger rounded-circle text-white d-flex justify-content-center align-items-center fw-bold"
+                             style="width: 38px; height: 38px; min-width: 38px; font-size: 14px;">
+                            {{ review.author.first_name|first|default:review.author.username|first }}
+                        </div>
+                        <span class="fw-bold">{{ review.author.first_name|default:review.author.username }}</span>
+                    </div>
+                    <div>
+                        {% for i in "12345" %}
+                            <span style="color: {% if forloop.counter <= review.rating %}#ffc107{% else %}#dee2e6{% endif %}; font-size: 18px;">★</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                <p class="mb-1 text-secondary">{{ review.text }}</p>
+                <small class="text-muted">{{ review.created_at|date:"d M Y" }}</small>
+            </div>
+        </div>
+    {% empty %}
+        <div class="text-center text-muted py-5">
+            <p class="fs-5">😶 Пока нет отзывов</p>
+            <p class="small">Будьте первым кто оставит отзыв!</p>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}
